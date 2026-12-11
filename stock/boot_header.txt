@@ -1,0 +1,7 @@
+header_version=2
+page_size=2048
+kernel_size=11834629 kernel_addr=0x40080000
+ramdisk_size=12005977 ramdisk_addr=0x51b00000
+tags_addr=0x47880000
+dtb_size=108892 dtb_addr=0x47880000 dtb_magic=d00dfeed
+cmdline=bootopt=64S3,32N2,64N2 buildvariant=user

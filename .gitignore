@@ -1,0 +1,20 @@
+# Build outputs & binary images
+*.img
+*.dtb
+*.dtbo
+*.bin
+*.ko
+*.tar
+*.tar.gz
+*.tar.xz
+*.zip
+out/
+rootfs/
+blobs/
+work/
+
+# Secrets & local env
+.env
+*.key
+*.pem
+*.token
