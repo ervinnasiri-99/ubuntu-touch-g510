@@ -7,6 +7,9 @@ deviceinfo_arch="aarch64"
 
 # Stock /vendor is Android 12 (g510-user 12 SP1A.210812.016, API 31) -> Halium 12
 deviceinfo_halium_version="12"
+deviceinfo_ubuntu_touch_release="24.04-2.x"
+deviceinfo_system_partition_size="3584M"
+deviceinfo_rootfs_image_sector_size="4096"
 
 # Kernel repository (clean from-scratch Linux 4.19.191)
 deviceinfo_kernel_source="https://github.com/ervinnasiri-99/kernel_general_mt6765.git"
@@ -14,7 +17,7 @@ deviceinfo_kernel_source_branch="main"
 deviceinfo_kernel_defconfig="g510_defconfig"
 deviceinfo_kernel_clang_compile="true"
 deviceinfo_kernel_llvm_compile="true"
-deviceinfo_kernel_cmdline="bootopt=64S3,32N2,64N2"
+deviceinfo_kernel_cmdline="bootopt=64S3,32N2,64N2 systempart=/dev/mapper/system"
 
 # Boot image header v2 (verified against stock G510 boot_a.img)
 deviceinfo_bootimg_header_version="2"

@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# General Mobile GM 21 Plus (G510 / MT6765G) Performance, OC & MT6370 Battery Limit Controller
+set -e
+
+case "${1:-status}" in
+  performance|perf)
+    for c in 0 4; do
+      [ -d /sys/devices/system/cpu/cpufreq/policy$c ] || continue
+      echo performance > /sys/devices/system/cpu/cpufreq/policy$c/scaling_governor || true
+    done
+    [ -w /proc/gpufreq/gpufreq_opp_freq ] && echo 0 > /proc/gpufreq/gpufreq_opp_freq || true
+    echo "G510 profile: PERFORMANCE (max CPU/GPU clocks)"
+    ;;
+  balanced)
+    for c in 0 4; do
+      [ -d /sys/devices/system/cpu/cpufreq/policy$c ] || continue
+      echo schedutil > /sys/devices/system/cpu/cpufreq/policy$c/scaling_governor || true
+    done
+    [ -w /proc/gpufreq/gpufreq_opp_freq ] && echo 0 > /proc/gpufreq/gpufreq_opp_freq || true
+    echo "G510 profile: BALANCED (schedutil)"
+    ;;
+  battery|powersave)
+    for c in 0 4; do
+      [ -d /sys/devices/system/cpu/cpufreq/policy$c ] || continue
+      echo powersave > /sys/devices/system/cpu/cpufreq/policy$c/scaling_governor || true
+    done
+    echo "G510 profile: BATTERY (powersave)"
+    ;;
+  charge-limit)
+    # Toggle MT6370 charging enable (0 = stop charging at target %, 1 = resume)
+    VAL="${2:-0}"
+    for p in /sys/class/power_supply/battery/charging_enabled /sys/class/power_supply/mtk-master-charger/charging_enabled /sys/devices/platform/charger/Charge_Enable; do
+      if [ -w "$p" ]; then
+        echo "$VAL" > "$p"
+        echo "MT6370 charging_enabled -> $VAL ($p)"
+        exit 0
+      fi
+    done
+    echo "MT6370 charge sysfs node not found" >&2
+    exit 1
+    ;;
+  status|*)
+    for c in 0 4; do
+      [ -d /sys/devices/system/cpu/cpufreq/policy$c ] || continue
+      echo "CPU policy$c: $(cat /sys/devices/system/cpu/cpufreq/policy$c/scaling_governor) @ $(cat /sys/devices/system/cpu/cpufreq/policy$c/scaling_cur_freq) kHz (max $(cat /sys/devices/system/cpu/cpufreq/policy$c/scaling_max_freq) kHz)"
+    done
+    [ -r /sys/class/power_supply/battery/capacity ] && echo "Battery: $(cat /sys/class/power_supply/battery/capacity)% ($(cat /sys/class/power_supply/battery/status))"
+    ;;
+esac

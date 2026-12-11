@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# General Mobile GM 21 Plus (G510) USB Gadget ConfigFS Switcher (NetHunter HID / RNDIS / ISO Mass Storage)
+set -e
+G=/sys/kernel/config/usb_gadget/g1
+UDC=$(ls /sys/class/udc | head -n1)
+
+case "${1:-status}" in
+  hid)
+    echo "" > "$G/UDC" 2>/dev/null || true
+    mkdir -p "$G/functions/hid.usb0"
+    echo 1 > "$G/functions/hid.usb0/protocol"
+    echo 1 > "$G/functions/hid.usb0/subclass"
+    echo 8 > "$G/functions/hid.usb0/report_length"
+    printf '\x05\x01\x09\x06\xa1\x01\x05\x07\x19\xe0\x29\xe7\x15\x00\x25\x01\x75\x01\x95\x08\x81\x02\x95\x01\x75\x08\x81\x03\x95\x05\x75\x01\x05\x08\x19\x01\x29\x05\x91\x02\x95\x01\x75\x03\x91\x03\x95\x06\x75\x08\x15\x00\x25\x65\x05\x07\x19\x00\x29\x65\x81\x00\xc0' > "$G/functions/hid.usb0/report_desc"
+    ln -sf "$G/functions/hid.usb0" "$G/configs/b.1/f_hid"
+    echo "$UDC" > "$G/UDC"
+    echo "USB HID Keyboard gadget enabled (/dev/hidg0)"
+    ;;
+  iso)
+    ISO="$2"
+    [ -f "$ISO" ] || { echo "Usage: g510-gadget iso /path/to/image.iso"; exit 1; }
+    echo "" > "$G/UDC" 2>/dev/null || true
+    mkdir -p "$G/functions/mass_storage.0/lun.0"
+    echo 1 > "$G/functions/mass_storage.0/lun.0/cdrom"
+    echo 1 > "$G/functions/mass_storage.0/lun.0/ro"
+    echo "$ISO" > "$G/functions/mass_storage.0/lun.0/file"
+    ln -sf "$G/functions/mass_storage.0" "$G/configs/b.1/f_iso"
+    echo "$UDC" > "$G/UDC"
+    echo "USB Mass Storage ISO mounted: $ISO"
+    ;;
+  status|*)
+    echo "UDC: $UDC"
+    ls -la "$G/configs/b.1/" 2>/dev/null || true
+    ;;
+esac
