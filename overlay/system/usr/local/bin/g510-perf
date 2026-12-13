@@ -1,49 +1,67 @@
-#!/usr/bin/env bash
-# General Mobile GM 21 Plus (G510 / MT6765G) Performance, OC & MT6370 Battery Limit Controller
-set -e
+#!/bin/sh
+# General Mobile GM 21 Plus (G510 / MT6765G) Performance & Smart Charge CLI
+# Communicates with g510-perfd on http://127.0.0.1:18510
+set -eu
 
-case "${1:-status}" in
-  performance|perf)
-    for c in 0 4; do
-      [ -d /sys/devices/system/cpu/cpufreq/policy$c ] || continue
-      echo performance > /sys/devices/system/cpu/cpufreq/policy$c/scaling_governor || true
-    done
-    [ -w /proc/gpufreq/gpufreq_opp_freq ] && echo 0 > /proc/gpufreq/gpufreq_opp_freq || true
-    echo "G510 profile: PERFORMANCE (max CPU/GPU clocks)"
-    ;;
-  balanced)
-    for c in 0 4; do
-      [ -d /sys/devices/system/cpu/cpufreq/policy$c ] || continue
-      echo schedutil > /sys/devices/system/cpu/cpufreq/policy$c/scaling_governor || true
-    done
-    [ -w /proc/gpufreq/gpufreq_opp_freq ] && echo 0 > /proc/gpufreq/gpufreq_opp_freq || true
-    echo "G510 profile: BALANCED (schedutil)"
-    ;;
-  battery|powersave)
-    for c in 0 4; do
-      [ -d /sys/devices/system/cpu/cpufreq/policy$c ] || continue
-      echo powersave > /sys/devices/system/cpu/cpufreq/policy$c/scaling_governor || true
-    done
-    echo "G510 profile: BATTERY (powersave)"
-    ;;
-  charge-limit)
-    # Toggle MT6370 charging enable (0 = stop charging at target %, 1 = resume)
-    VAL="${2:-0}"
-    for p in /sys/class/power_supply/battery/charging_enabled /sys/class/power_supply/mtk-master-charger/charging_enabled /sys/devices/platform/charger/Charge_Enable; do
-      if [ -w "$p" ]; then
-        echo "$VAL" > "$p"
-        echo "MT6370 charging_enabled -> $VAL ($p)"
-        exit 0
-      fi
-    done
-    echo "MT6370 charge sysfs node not found" >&2
-    exit 1
-    ;;
-  status|*)
-    for c in 0 4; do
-      [ -d /sys/devices/system/cpu/cpufreq/policy$c ] || continue
-      echo "CPU policy$c: $(cat /sys/devices/system/cpu/cpufreq/policy$c/scaling_governor) @ $(cat /sys/devices/system/cpu/cpufreq/policy$c/scaling_cur_freq) kHz (max $(cat /sys/devices/system/cpu/cpufreq/policy$c/scaling_max_freq) kHz)"
-    done
-    [ -r /sys/class/power_supply/battery/capacity ] && echo "Battery: $(cat /sys/class/power_supply/battery/capacity)% ($(cat /sys/class/power_supply/battery/status))"
-    ;;
+API="http://127.0.0.1:18510"
+
+usage() {
+    cat <<'EOF'
+Usage: g510-perf <command> [args]
+  status                         Show live telemetry & active settings (JSON)
+  preset <name>                  Apply preset: battery | balanced | performance | extreme
+  gpu <khz>                      Set GPU max freq: 400000 | 500000 | 680000 | 800000 | 850000
+  governor <gov>                 Set CPU governor: schedutil | performance | powersave
+  eem <offset>                   Set EEM undervolt offset (0 to -6)
+  turbo <big_khz> <little_khz>   Set CPU turbo ceiling (0 0 for stock)
+  charge-limit <pct>             Set smart charge limit: 80 | 85 | 90 | 100
+  apply <json>                   POST raw JSON payload to /apply
+EOF
+}
+
+post_json() {
+    python3 -c "import sys, urllib.request; req = urllib.request.Request('$API/apply', data=sys.argv[1].encode(), headers={'Content-Type':'application/json'}); print(urllib.request.urlopen(req, timeout=5).read().decode())" "$1"
+}
+
+cmd="${1:-status}"
+case "$cmd" in
+    status)
+        python3 -c "import urllib.request; print(urllib.request.urlopen('$API/status', timeout=5).read().decode())"
+        ;;
+    preset)
+        [ $# -ge 2 ] || { usage >&2; exit 1; }
+        post_json "{\"preset\":\"$2\"}"
+        ;;
+    gpu)
+        [ $# -ge 2 ] || { usage >&2; exit 1; }
+        post_json "{\"gpu_max_khz\":$2}"
+        ;;
+    governor|gov)
+        [ $# -ge 2 ] || { usage >&2; exit 1; }
+        post_json "{\"governor\":\"$2\"}"
+        ;;
+    eem)
+        [ $# -ge 2 ] || { usage >&2; exit 1; }
+        post_json "{\"eem_offset\":$2}"
+        ;;
+    turbo)
+        [ $# -ge 3 ] || { usage >&2; exit 1; }
+        post_json "{\"cpu_turbo_big_khz\":$2,\"cpu_turbo_little_khz\":$3}"
+        ;;
+    charge-limit)
+        [ $# -ge 2 ] || { usage >&2; exit 1; }
+        post_json "{\"charge_limit\":$2}"
+        ;;
+    apply)
+        [ $# -ge 2 ] || { usage >&2; exit 1; }
+        post_json "$2"
+        ;;
+    -h|--help|help)
+        usage
+        ;;
+    *)
+        echo "Unknown command: $cmd" >&2
+        usage >&2
+        exit 1
+        ;;
 esac

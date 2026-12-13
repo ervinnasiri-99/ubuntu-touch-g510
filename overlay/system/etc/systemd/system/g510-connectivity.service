@@ -1,0 +1,11 @@
+[Unit]
+Description=G510 MT6765G WMT Wi-Fi & Bluetooth connectivity bring-up
+After=lxc-android-config.service android-mount.service NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/g510-connectivity.sh
+
+[Install]
+WantedBy=multi-user.target

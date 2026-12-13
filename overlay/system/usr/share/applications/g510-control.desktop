@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=G510 Control Center
+Comment=GPU/CPU Overclock, Undervolt ve Akıllı Şarj Kontrolü
+Exec=qmlscene /usr/share/g510-control/main.qml
+Icon=g510-control
+Terminal=false
+Type=Application
+Categories=System;Settings;
+X-Lomiri-Touch=true

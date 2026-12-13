@@ -1,0 +1,12 @@
+[Unit]
+Description=G510 Performance, Overclock, Undervolt & Smart Charge Daemon
+After=local-fs.target g510-zram.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/g510-perfd
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

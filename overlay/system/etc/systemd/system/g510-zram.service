@@ -1,0 +1,11 @@
+[Unit]
+Description=G510 zRAM 2 GiB, I/O scheduler, and TCP tuning
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/g510-zram.sh
+
+[Install]
+WantedBy=multi-user.target
