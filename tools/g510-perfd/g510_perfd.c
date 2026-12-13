@@ -203,12 +203,12 @@ static void enforce_charge_limit_locked(void) {
 }
 
 static int read_gpu_cur_khz(void) {
-    char buf[512];
-    if (read_str("/proc/gpufreq/gpufreq_opp_dump", buf, sizeof(buf)) == 0) {
-        char *p = strstr(buf, "freq = ");
-        if (p) return atoi(p + 7);
+    char buf[1024];
+    if (read_str("/proc/gpufreq/gpufreq_var_dump", buf, sizeof(buf)) == 0) {
+        char *p = strstr(buf, "g_cur_opp_freq = ");
+        if (p) return atoi(p + 17);
     }
-    return 0;
+    return read_int("/proc/gpufreq/gpufreq_max_freq", 0);
 }
 
 static void read_zram_mb(int *used_mb, int *total_mb) {
@@ -299,9 +299,25 @@ static void *charge_thread(void *arg) {
 
 static void handle_client(int fd) {
     char req[4096];
-    ssize_t n = recv(fd, req, sizeof(req) - 1, 0);
-    if (n <= 0) { close(fd); return; }
-    req[n] = '\0';
+    ssize_t total = 0;
+    struct timeval tv = { .tv_sec = 1, .tv_usec = 0 };
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    while (total < (ssize_t)sizeof(req) - 1) {
+        ssize_t n = recv(fd, req + total, sizeof(req) - 1 - (size_t)total, 0);
+        if (n <= 0) break;
+        total += n;
+        req[total] = '\0';
+        char *hdr_end = strstr(req, "\r\n\r\n");
+        if (hdr_end) {
+            int content_len = 0;
+            char *cl = strcasestr(req, "Content-Length:");
+            if (cl && cl < hdr_end) content_len = atoi(cl + 15);
+            ssize_t body_got = total - (hdr_end + 4 - req);
+            if (body_got >= content_len) break;
+        }
+    }
+    if (total <= 0) { close(fd); return; }
+    req[total] = '\0';
 
     char resp_body[2048] = "";
     int code = 200;

@@ -36,3 +36,16 @@ SUBSYSTEM=="input", KERNEL=="event*", OWNER="root", GROUP="input", MODE="0666"
 
 # Backlight
 ACTION=="add", SUBSYSTEM=="leds", KERNEL=="lcd-backlight", RUN+="/bin/chmod 0666 /sys/class/leds/lcd-backlight/brightness"
+
+# MediaTek Camera, ISP, CCU, Autofocus & Flashlight
+KERNEL=="camera-*", OWNER="root", GROUP="video", MODE="0666"
+KERNEL=="kd_camera_hw*", OWNER="root", GROUP="video", MODE="0666"
+KERNEL=="ccu", OWNER="root", GROUP="video", MODE="0666"
+KERNEL=="flashlight", OWNER="root", GROUP="video", MODE="0666"
+KERNEL=="MAIN*AF", OWNER="root", GROUP="video", MODE="0666"
+KERNEL=="SUB*AF", OWNER="root", GROUP="video", MODE="0666"
+KERNEL=="seninf*", OWNER="root", GROUP="video", MODE="0666"
+SUBSYSTEM=="video4linux", MODE="0666"
+
+# Battery: ignore bogus mtk_battery (reports fake 94%), use real CW2015 hardware fuel gauge (cw-bat)
+SUBSYSTEM=="power_supply", KERNEL=="battery", ENV{UPOWER_IGNORE}="1"
