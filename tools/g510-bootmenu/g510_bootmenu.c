@@ -184,8 +184,9 @@ static void draw_ttf(const char *s, float x, float y, float px_h, uint8_t r, uin
 /* Official SVG SDF Morph Animation: Android Bugdroid -> Selected OS (Ubuntu / Debian / Windows / Android) */
 static void render_morph_frame(int target_os, float t) {
     memset(g_buf, 0, sizeof(g_buf));
-    const int8_t *dst_grids[4] = { SDF_UBUNTU, SDF_DEBIAN, SDF_WINDOWS, SDF_ANDROID };
-    const char *names[4] = { "Ubuntu Touch", "Debian", "Windows ARM64", "Android 12" };
+    const int8_t *dst_grids[2] = { SDF_UBUNTU, SDF_WINDOWS };
+    const char *names[2] = { "Ubuntu Touch", "Windows 10 ARM64" };
+    if (target_os < 0 || target_os > 1) target_os = 0;
 
     float cx = W * 0.5f, cy = H * 0.45f;
     float mt = ease_in_out_cubic(t);
@@ -259,33 +260,31 @@ static void render_menu_frame(int selected_os, int focus_idx, float toggle_anim[
     else snprintf(confirm_lbl, sizeof(confirm_lbl), "Confirm");
     draw_ttf(confirm_lbl, W * 0.5f, cy0 + 320, 30.0f, 10, 132, 255, alpha, 1);
 
-    const char *labels[4] = {
+    const char *labels[2] = {
         "Boot into Ubuntu Touch",
-        "Boot into Debian",
-        "Boot into Windows ARM64",
-        "Boot into Android 12"
+        "Boot into Windows 10 ARM64"
     };
-    float row_y = 668.0f + y_shift;
-    for (int i = 0; i < 4; i++) {
+    float row_y = 716.0f + y_shift;
+    for (int i = 0; i < 2; i++) {
         uint8_t bg = (focus_idx == i) ? 42 : 28;
-        fill_rrect(64, row_y, 592, 86, 24, bg, bg, bg + 2, alpha);
-        draw_ttf(labels[i], 96, row_y + 27, 27.0f, 255, 255, 255, alpha, 0);
+        fill_rrect(64, row_y, 592, 96, 24, bg, bg, bg + 2, alpha);
+        draw_ttf(labels[i], 96, row_y + 32, 27.0f, 255, 255, 255, alpha, 0);
 
         float ta = clampf(toggle_anim[i], 0.0f, 1.0f);
         uint8_t tr = (uint8_t)lerpf(58, 48, ta);
         uint8_t tg = (uint8_t)lerpf(58, 209, ta);
         uint8_t tb = (uint8_t)lerpf(60, 88, ta);
-        fill_rrect(540, row_y + 17, 88, 52, 26, tr, tg, tb, alpha);
+        fill_rrect(540, row_y + 22, 88, 52, 26, tr, tg, tb, alpha);
         float knob_x = lerpf(566.0f, 602.0f, ease_out_back(ta));
-        draw_circle(knob_x, row_y + 43.0f, 22.0f, 255, 255, 255, alpha);
-        row_y += 108.0f;
+        draw_circle(knob_x, row_y + 48.0f, 22.0f, 255, 255, 255, alpha);
+        row_y += 124.0f;
     }
 
-    /* Bottom Action Card (focus_idx 4 = Restart, 5 = Fastboot Mode, 6 = Shut Down) */
-    float ay = 1142.0f + y_shift * 1.2f;
+    /* Bottom Action Card (focus_idx 2 = Restart, 3 = Fastboot Mode, 4 = Shut Down) */
+    float ay = 1020.0f + y_shift * 1.2f;
     fill_rrect(64, ay, 592, 216, 24, 28, 28, 30, alpha);
-    if (focus_idx >= 4 && focus_idx <= 6) {
-        float hy = ay + (focus_idx - 4) * 72.0f;
+    if (focus_idx >= 2 && focus_idx <= 4) {
+        float hy = ay + (focus_idx - 2) * 72.0f;
         fill_rrect(72, hy + 4, 576, 64, 18, 48, 48, 52, alpha);
     }
     draw_ttf("Restart", 96, ay + 21, 27.0f, 10, 132, 255, alpha, 0);
@@ -374,7 +373,13 @@ int main(int argc, char **argv) {
         }
     }
 
-    int selected_os = 0, focus_idx = 0, confirmed = 0;
+    int auto_os = -1;
+    if (argc >= 3 && strcmp(argv[1], "--auto") == 0) {
+        if (strcmp(argv[2], "ubuntu-touch") == 0 || strcmp(argv[2], "0") == 0) auto_os = 0;
+        else if (strcmp(argv[2], "windows-arm64") == 0 || strcmp(argv[2], "windows") == 0 || strcmp(argv[2], "1") == 0) auto_os = 1;
+    }
+
+    int selected_os = (auto_os >= 0) ? auto_os : 0, focus_idx = selected_os, confirmed = (auto_os >= 0) ? 1 : 0;
     float toggle_anim[4] = {1.0f, 0.0f, 0.0f, 0.0f};
     float intro_t = 0.0f;
     int touch_y = 0, touch_down = 0;
@@ -407,16 +412,16 @@ int main(int argc, char **argv) {
                     if (ev.type == EV_KEY && ev.value == 1) {
                         user_interacted = 1;
                         if (ev.code == KEY_VOLUMEDOWN) {
-                            focus_idx = (focus_idx + 1) % 7;
-                            if (focus_idx < 4) selected_os = focus_idx;
+                            focus_idx = (focus_idx + 1) % 5;
+                            if (focus_idx < 2) selected_os = focus_idx;
                         } else if (ev.code == KEY_VOLUMEUP) {
-                            focus_idx = (focus_idx + 6) % 7;
-                            if (focus_idx < 4) selected_os = focus_idx;
+                            focus_idx = (focus_idx + 4) % 5;
+                            if (focus_idx < 2) selected_os = focus_idx;
                         } else if (ev.code == KEY_POWER) {
-                            if (focus_idx < 4) confirmed = 1;
-                            else if (focus_idx == 4) { sync(); reboot(RB_AUTOBOOT); }
-                            else if (focus_idx == 5) { sync(); syscall(SYS_reboot, 0xfee1dead, 672274793, 0xa1b2c3d4, "bootloader"); }
-                            else if (focus_idx == 6) { sync(); reboot(RB_POWER_OFF); }
+                            if (focus_idx < 2) confirmed = 1;
+                            else if (focus_idx == 2) { sync(); reboot(RB_AUTOBOOT); }
+                            else if (focus_idx == 3) { sync(); syscall(SYS_reboot, 0xfee1dead, 672274793, 0xa1b2c3d4, "bootloader"); }
+                            else if (focus_idx == 4) { sync(); reboot(RB_POWER_OFF); }
                         }
                     } else if (ev.type == EV_ABS) {
                         if (ev.code == ABS_MT_POSITION_Y) {
@@ -428,23 +433,23 @@ int main(int argc, char **argv) {
                             touch_down = 0;
                             user_interacted = 1;
                             if (touch_y >= 515 && touch_y <= 605) confirmed = 1;
-                            else if (touch_y >= 668 && touch_y < 1100) {
-                                int idx = (touch_y - 668) / 108;
-                                if (idx >= 0 && idx < 4) { selected_os = idx; focus_idx = idx; }
-                            } else if (touch_y >= 1142 && touch_y < 1214) { sync(); reboot(RB_AUTOBOOT); }
-                            else if (touch_y >= 1214 && touch_y < 1286) { sync(); syscall(SYS_reboot, 0xfee1dead, 672274793, 0xa1b2c3d4, "bootloader"); }
-                            else if (touch_y >= 1286 && touch_y <= 1365) { sync(); reboot(RB_POWER_OFF); }
+                            else if (touch_y >= 716 && touch_y < 964) {
+                                int idx = (touch_y - 716) / 124;
+                                if (idx >= 0 && idx < 2) { selected_os = idx; focus_idx = idx; }
+                            } else if (touch_y >= 1020 && touch_y < 1092) { sync(); reboot(RB_AUTOBOOT); }
+                            else if (touch_y >= 1092 && touch_y < 1164) { sync(); syscall(SYS_reboot, 0xfee1dead, 672274793, 0xa1b2c3d4, "bootloader"); }
+                            else if (touch_y >= 1164 && touch_y <= 1240) { sync(); reboot(RB_POWER_OFF); }
                         }
                     } else if (ev.type == EV_KEY && ev.code == BTN_TOUCH && ev.value == 0 && touch_down) {
                         touch_down = 0;
                         user_interacted = 1;
                         if (touch_y >= 515 && touch_y <= 605) confirmed = 1;
-                        else if (touch_y >= 668 && touch_y < 1100) {
-                            int idx = (touch_y - 668) / 108;
-                            if (idx >= 0 && idx < 4) { selected_os = idx; focus_idx = idx; }
-                        } else if (touch_y >= 1142 && touch_y < 1214) { sync(); reboot(RB_AUTOBOOT); }
-                        else if (touch_y >= 1214 && touch_y < 1286) { sync(); syscall(SYS_reboot, 0xfee1dead, 672274793, 0xa1b2c3d4, "bootloader"); }
-                        else if (touch_y >= 1286 && touch_y <= 1365) { sync(); reboot(RB_POWER_OFF); }
+                        else if (touch_y >= 716 && touch_y < 964) {
+                            int idx = (touch_y - 716) / 124;
+                            if (idx >= 0 && idx < 2) { selected_os = idx; focus_idx = idx; }
+                        } else if (touch_y >= 1020 && touch_y < 1092) { sync(); reboot(RB_AUTOBOOT); }
+                        else if (touch_y >= 1092 && touch_y < 1164) { sync(); syscall(SYS_reboot, 0xfee1dead, 672274793, 0xa1b2c3d4, "bootloader"); }
+                        else if (touch_y >= 1164 && touch_y <= 1240) { sync(); reboot(RB_POWER_OFF); }
                     }
                 }
             }
@@ -459,7 +464,7 @@ int main(int argc, char **argv) {
         usleep(16000);
     }
 
-    const char *os_ids[] = {"ubuntu-touch", "debian", "windows-arm64", "android12"};
+    const char *os_ids[] = {"ubuntu-touch", "windows-arm64"};
     FILE *out = fopen("/run/g510-boot-choice", "w");
     if (out) { fprintf(out, "%s\n", os_ids[selected_os]); fclose(out); }
 
